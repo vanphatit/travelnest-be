@@ -1,0 +1,341 @@
+{
+    "info": {
+        "name": "TravelNest - Auth",
+        "_postman_id": "travelnest-auth-collection",
+        "description": "Collection to test basic auth endpoints: register, verify, login (cookie).\nNotes: verification token is printed to server console when SMTP is not configured - copy it into the Verify request's `verify_token` environment variable.",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "variable": [
+        {
+            "key": "base_url",
+            "value": "http://localhost:9091"
+        },
+        {
+            "key": "test_email",
+            "value": "tester@example.com"
+        },
+        {
+            "key": "test_password",
+            "value": "secret123"
+        },
+        {
+            "key": "verify_token",
+            "value": ""
+        },
+        {
+            "key": "auth_token",
+            "value": ""
+        }
+    ],
+    "item": [
+        {
+            "name": "Root - health",
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                    "raw": "{{base_url}}/",
+                    "host": [
+                        "{{base_url}}"
+                    ],
+                    "path": [
+                        ""
+                    ]
+                },
+                "description": "Check app is up (GET /)"
+            }
+        },
+        {
+            "name": "Register",
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                    }
+                ],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n  \"email\": \"{{test_email}}\",\n  \"password\": \"{{test_password}}\",\n  \"username\": \"tester_user\",\n  \"fullname\": \"Tester Example\"\n}"
+                },
+                "url": {
+                    "raw": "{{base_url}}/auth/register",
+                    "host": [
+                        "{{base_url}}"
+                    ],
+                    "path": [
+                        "auth",
+                        "register"
+                    ]
+                },
+                "description": "Create a new user. After success, check server logs for verification link (if SMTP not configured). Copy the token part into the collection/environment variable `verify_token` and run the Verify request."
+            },
+            "response": []
+        },
+        {
+            "name": "Verify Email",
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                    "raw": "{{base_url}}/auth/verify?token={{verify_token}}",
+                    "host": [
+                        "{{base_url}}"
+                    ],
+                    "path": [
+                        "auth",
+                        "verify"
+                    ],
+                    "query": [
+                        {
+                            "key": "token",
+                            "value": "{{verify_token}}"
+                        }
+                    ]
+                },
+                "description": "Verify email using token. Set the `verify_token` environment variable (copy from server console or from your mail)."
+            },
+            "response": []
+        },
+        {
+            "name": "Login",
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                    }
+                ],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n  \"email\": \"{{test_email}}\",\n  \"password\": \"{{test_password}}\"\n}"
+                },
+                "url": {
+                    "raw": "{{base_url}}/auth/login",
+                    "host": [
+                        "{{base_url}}"
+                    ],
+                    "path": [
+                        "auth",
+                        "login"
+                    ]
+                },
+                "description": "Login will set an HttpOnly cookie named `token`. This request includes a test script that extracts the `token` cookie from the Set-Cookie header and stores it in the environment variable `auth_token`."
+            },
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "exec": [
+                            "// Try to extract the token value from Set-Cookie header and save to environment",
+                            "const setCookie = pm.response.headers.get('set-cookie');",
+                            "if (setCookie) {",
+                            "  const m = setCookie.match(/token=([^;]+);/);",
+                            "  if (m) {",
+                            "    pm.environment.set('auth_token', m[1]);",
+                            "    console.log('auth_token set from cookie:', m[1]);",
+                            "  } else {",
+                            "    console.warn('token cookie not found in Set-Cookie header');",
+                            "  }",
+                            "} else {",
+                            "  console.warn('No Set-Cookie header in response.');",
+                            "}",
+                            "pm.test('status is 200', function () {",
+                            "  pm.response.to.have.status(200);",
+                            "});"
+                        ],
+                        "type": "text/javascript"
+                    }
+                }
+            ],
+            "response": []
+        },
+        {
+            "name": "Protected example - uses auth_token header",
+            "request": {
+                "method": "GET",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Bearer {{auth_token}}",
+                        "type": "text"
+                    }
+                ],
+                "url": {
+                    "raw": "{{base_url}}/protected-example",
+                    "host": [
+                        "{{base_url}}"
+                    ],
+                    "path": [
+                        "protected-example"
+                    ]
+                },
+                "description": "Example protected endpoint - replace with a real protected route. This request demonstrates sending the JWT in an Authorization header if needed. The project currently sets the JWT in a cookie; adapt as required."
+            },
+            "response": []
+        },
+        {
+            "name": "Get Profile",
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                    "raw": "{{base_url}}/profile/me",
+                    "host": [
+                        "{{base_url}}"
+                    ],
+                    "path": [
+                        "profile",
+                        "me"
+                    ]
+                },
+                "description": "Get current user profile. Requires login first (uses cookie authentication)."
+            },
+            "response": []
+        },
+        {
+            "name": "Update Traveler Profile",
+            "request": {
+                "method": "PUT",
+                "header": [
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                    }
+                ],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n  \"fullname\": \"Updated Traveler Name\",\n  \"phone\": \"+84901234567\",\n  \"budget\": 5000000,\n  \"preferredDestinations\": [\"Da Nang\", \"Ho Chi Minh City\", \"Phu Quoc\"],\n  \"travelStyle\": \"budget\",\n  \"accommodationType\": \"hotel\"\n}"
+                },
+                "url": {
+                    "raw": "{{base_url}}/profile/traveler",
+                    "host": [
+                        "{{base_url}}"
+                    ],
+                    "path": [
+                        "profile",
+                        "traveler"
+                    ]
+                },
+                "description": "Update traveler profile. Only accessible by users with 'traveler' role."
+            },
+            "response": []
+        },
+        {
+            "name": "Update Host Profile",
+            "request": {
+                "method": "PUT",
+                "header": [
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                    }
+                ],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n  \"fullname\": \"Host Company Owner\",\n  \"phone\": \"+84987654321\",\n  \"companyName\": \"Amazing Hotels Vietnam\",\n  \"businessLicense\": \"BL123456789\",\n  \"accountNumber\": \"1234567890\",\n  \"bankName\": \"Vietcombank\",\n  \"accountHolder\": \"Amazing Hotels Vietnam Co Ltd\"\n}"
+                },
+                "url": {
+                    "raw": "{{base_url}}/profile/host",
+                    "host": [
+                        "{{base_url}}"
+                    ],
+                    "path": [
+                        "profile",
+                        "host"
+                    ]
+                },
+                "description": "Update host profile. Only accessible by users with 'host' role."
+            },
+            "response": []
+        },
+        {
+            "name": "Update Admin Profile",
+            "request": {
+                "method": "PUT",
+                "header": [
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                    }
+                ],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n  \"fullname\": \"System Administrator\",\n  \"phone\": \"+84999888777\",\n  \"permissions\": [\"user_management\", \"system_config\", \"analytics\"],\n  \"department\": \"IT Operations\",\n  \"level\": \"super-admin\"\n}"
+                },
+                "url": {
+                    "raw": "{{base_url}}/profile/admin",
+                    "host": [
+                        "{{base_url}}"
+                    ],
+                    "path": [
+                        "profile",
+                        "admin"
+                    ]
+                },
+                "description": "Update admin profile. Only accessible by users with 'admin' role."
+            },
+            "response": []
+        },
+        {
+            "name": "Google OAuth - Start Flow",
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                    "raw": "{{base_url}}/auth/google",
+                    "host": [
+                        "{{base_url}}"
+                    ],
+                    "path": [
+                        "auth",
+                        "google"
+                    ]
+                },
+                "description": "Initiates Google OAuth flow - will redirect to Google login page. Use this URL in browser or as redirect."
+            },
+            "response": []
+        },
+        {
+            "name": "Google OAuth - Callback (Info)",
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                    "raw": "{{base_url}}/auth/google/callback",
+                    "host": [
+                        "{{base_url}}"
+                    ],
+                    "path": [
+                        "auth",
+                        "google",
+                        "callback"
+                    ]
+                },
+                "description": "This is the OAuth callback endpoint. Google will redirect here after user login. Don't call directly - it requires OAuth state from Google."
+            },
+            "response": []
+        },
+        {
+            "name": "Test Profile After OAuth",
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                    "raw": "{{base_url}}/profile/me",
+                    "host": [
+                        "{{base_url}}"
+                    ],
+                    "path": [
+                        "profile",
+                        "me"
+                    ]
+                },
+                "description": "Test if OAuth login worked by getting user profile. Should work with OAuth JWT cookie."
+            },
+            "response": []
+        }
+    ]
+}

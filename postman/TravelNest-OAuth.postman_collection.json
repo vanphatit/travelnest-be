@@ -1,0 +1,51 @@
+{
+    "info": {
+        "name": "TravelNest OAuth",
+        "description": "Google OAuth endpoints for TravelNest",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "item": [
+        {
+            "name": "Google OAuth - Start Flow",
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                    "raw": "{{base_url}}/auth/google",
+                    "host": [
+                        "{{base_url}}"
+                    ],
+                    "path": [
+                        "auth",
+                        "google"
+                    ]
+                },
+                "description": "Initiates Google OAuth flow - will redirect to Google login"
+            }
+        },
+        {
+            "name": "Test Profile After OAuth",
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                    "raw": "{{base_url}}/profile/me",
+                    "host": [
+                        "{{base_url}}"
+                    ],
+                    "path": [
+                        "profile",
+                        "me"
+                    ]
+                },
+                "description": "Test if OAuth login worked by getting user profile"
+            }
+        }
+    ],
+    "variable": [
+        {
+            "key": "base_url",
+            "value": "http://localhost:9091"
+        }
+    ]
+}
