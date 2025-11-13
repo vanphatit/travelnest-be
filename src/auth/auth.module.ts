@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { PassportModule } from '@nestjs/passport';
+import { CacheModule } from '@nestjs/cache-manager';
 import { User, UserSchema } from '../schemas/user.schema';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
@@ -13,6 +14,7 @@ import { MailerService } from '../mailer/mailer.service';
 
 @Module({
     imports: [
+        CacheModule.register(),
         PassportModule.register({ defaultStrategy: 'google' }),
         MongooseModule.forFeature([
             { name: User.name, schema: UserSchema },
