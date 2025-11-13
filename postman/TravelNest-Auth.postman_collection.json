@@ -153,6 +153,114 @@
             "response": []
         },
         {
+            "name": "Logout",
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                    }
+                ],
+                "url": {
+                    "raw": "{{base_url}}/auth/logout",
+                    "host": [
+                        "{{base_url}}"
+                    ],
+                    "path": [
+                        "auth",
+                        "logout"
+                    ]
+                },
+                "description": "Logout current user. Clears authentication cookie and adds JWT to blacklist. Must be logged in first."
+            },
+            "response": []
+        },
+        {
+            "name": "Forgot Password - Request OTP",
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                    }
+                ],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n  \"email\": \"{{test_email}}\"\n}"
+                },
+                "url": {
+                    "raw": "{{base_url}}/auth/forgot-password",
+                    "host": [
+                        "{{base_url}}"
+                    ],
+                    "path": [
+                        "auth",
+                        "forgot-password"
+                    ]
+                },
+                "description": "Request password reset OTP. OTP will be sent to the registered email address. OTP expires in 10 minutes. Check server logs for OTP if SMTP not configured."
+            },
+            "response": []
+        },
+        {
+            "name": "Forgot Password - Verify OTP",
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                    }
+                ],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n  \"email\": \"{{test_email}}\",\n  \"otp\": \"123456\"\n}"
+                },
+                "url": {
+                    "raw": "{{base_url}}/auth/verify-otp",
+                    "host": [
+                        "{{base_url}}"
+                    ],
+                    "path": [
+                        "auth",
+                        "verify-otp"
+                    ]
+                },
+                "description": "Verify OTP code received in email. Replace 123456 with actual OTP from email. Must be done within 10 minutes of requesting OTP."
+            },
+            "response": []
+        },
+        {
+            "name": "Forgot Password - Reset Password",
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                    }
+                ],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n  \"email\": \"{{test_email}}\",\n  \"otp\": \"123456\",\n  \"newPassword\": \"newPassword123!\"\n}"
+                },
+                "url": {
+                    "raw": "{{base_url}}/auth/reset-password",
+                    "host": [
+                        "{{base_url}}"
+                    ],
+                    "path": [
+                        "auth",
+                        "reset-password"
+                    ]
+                },
+                "description": "Reset password using verified OTP. Password must be at least 8 characters. Replace OTP with actual code from email."
+            },
+            "response": []
+        },
+        {
             "name": "Protected example - uses auth_token header",
             "request": {
                 "method": "GET",

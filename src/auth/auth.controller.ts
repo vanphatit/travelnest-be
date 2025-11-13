@@ -79,4 +79,9 @@ export class AuthController {
         }
         return this.auth.getAllUsersForDebug();
     }
+
+    @Post('logout')
+    logout(@Req() req: any, @Res({ passthrough: true }) res: Response) {
+        return this.auth.logout(req, res);
+    }
 }
