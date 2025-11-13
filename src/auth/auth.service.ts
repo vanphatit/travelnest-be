@@ -1,4 +1,8 @@
-import { Injectable, BadRequestException, UnauthorizedException } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { User } from '../schemas/user.schema';
@@ -10,206 +14,267 @@ import * as jwt from 'jsonwebtoken';
 
 @Injectable()
 export class AuthService {
-    constructor(
-        @InjectModel(User.name) private userModel: Model<User>,
-        private readonly mailer: MailerService,
-    ) { }
+  constructor(
+    @InjectModel(User.name) private userModel: Model<User>,
+    private readonly mailer: MailerService,
+  ) {}
 
-    private jwtSecret() {
-        return process.env.JWT_SECRET ?? 'CHANGE_THIS_SECRET';
+  private jwtSecret() {
+    return process.env.JWT_SECRET ?? 'CHANGE_THIS_SECRET';
+  }
+
+  async register(dto: RegisterDto) {
+    const existing = await this.userModel
+      .findOne({ email: dto.email.toLowerCase() })
+      .exec();
+    if (existing) throw new BadRequestException('Email already registered');
+
+    const passwordHash = await bcrypt.hash(dto.password, 10);
+    const verifyToken = uuidv4();
+    const verifyTokenExpires = new Date(Date.now() + 1000 * 60 * 60 * 24); // 24h
+
+    console.log('🔧 Creating user with token:', verifyToken);
+
+    // Generate unique username
+    let username = dto.username ?? dto.email.split('@')[0];
+    const existingUsername = await this.userModel.findOne({ username }).exec();
+    if (existingUsername) {
+      // Add timestamp to make it unique
+      username = username + '_' + Date.now();
     }
 
-    async register(dto: RegisterDto) {
-        const existing = await this.userModel.findOne({ email: dto.email.toLowerCase() }).exec();
-        if (existing) throw new BadRequestException('Email already registered');
+    const userData = {
+      email: dto.email.toLowerCase(),
+      passwordHash,
+      username,
+      fullname: dto.fullname ?? undefined,
+      role: 'traveler',
+      isVerified: false,
+      verifyToken,
+      verifyTokenExpires,
+    };
 
-        const passwordHash = await bcrypt.hash(dto.password, 10);
-        const verifyToken = uuidv4();
-        const verifyTokenExpires = new Date(Date.now() + 1000 * 60 * 60 * 24); // 24h
+    console.log('🔧 User data:', { ...userData, passwordHash: '[HIDDEN]' });
 
-        console.log('🔧 Creating user with token:', verifyToken);
+    try {
+      const created = await this.userModel.create(userData);
+      console.log('✅ User created with ID:', created._id);
+      console.log('✅ Verification token saved:', created.verifyToken);
 
-        // Generate unique username
-        let username = dto.username ?? dto.email.split('@')[0];
-        const existingUsername = await this.userModel.findOne({ username }).exec();
-        if (existingUsername) {
-            // Add timestamp to make it unique
-            username = username + '_' + Date.now();
-        }
+      // send verification
+      try {
+        await this.mailer.sendVerification(created.email, verifyToken);
+      } catch (err) {
+        console.error('❌ Email send failed:', err);
+      }
 
-        const userData = {
-            email: dto.email.toLowerCase(),
-            passwordHash,
-            username,
-            fullname: dto.fullname ?? undefined,
-            role: 'traveler',
-            isVerified: false,
-            verifyToken,
-            verifyTokenExpires,
-        };
+      return { ok: true };
+    } catch (error) {
+      console.error('❌ User creation failed:', error);
+      throw new BadRequestException('Failed to create user: ' + error.message);
+    }
+  }
+  async verifyEmail(token: string) {
+    console.log('🔧 Looking for verification token:', token);
 
-        console.log('🔧 User data:', { ...userData, passwordHash: '[HIDDEN]' });
+    const user = await this.userModel.findOne({ verifyToken: token }).exec();
+    console.log(
+      '🔧 Found user:',
+      user
+        ? { id: user._id, email: user.email, token: user.verifyToken }
+        : 'NOT FOUND',
+    );
 
-        try {
-            const created = await this.userModel.create(userData);
-            console.log('✅ User created with ID:', created._id);
-            console.log('✅ Verification token saved:', created.verifyToken);
+    if (!user) {
+      // Debug: check if token exists anywhere
+      const allUsers = await this.userModel
+        .find({}, 'email verifyToken')
+        .exec();
+      console.log('🔧 All users with tokens:', allUsers);
+      throw new BadRequestException('Invalid token');
+    }
 
-            // send verification
-            try {
-                await this.mailer.sendVerification(created.email, verifyToken);
-            } catch (err) {
-                console.error('❌ Email send failed:', err);
-            }
+    if (user.verifyTokenExpires && user.verifyTokenExpires < new Date()) {
+      console.log('🔧 Token expired:', user.verifyTokenExpires);
+      throw new BadRequestException('Token expired');
+    }
 
-            return { ok: true };
-        } catch (error) {
-            console.error('❌ User creation failed:', error);
-            throw new BadRequestException('Failed to create user: ' + error.message);
-        }
-    } async verifyEmail(token: string) {
-        console.log('🔧 Looking for verification token:', token);
+    console.log('✅ Verifying user:', user.email);
+    user.isVerified = true;
+    user.verifyToken = undefined;
+    user.verifyTokenExpires = undefined;
+    await user.save();
+    console.log('✅ User verified successfully');
 
-        const user = await this.userModel.findOne({ verifyToken: token }).exec();
-        console.log('🔧 Found user:', user ? { id: user._id, email: user.email, token: user.verifyToken } : 'NOT FOUND');
+    return { ok: true };
+  }
 
-        if (!user) {
-            // Debug: check if token exists anywhere
-            const allUsers = await this.userModel.find({}, 'email verifyToken').exec();
-            console.log('🔧 All users with tokens:', allUsers);
-            throw new BadRequestException('Invalid token');
-        }
+  async login(email: string, password: string) {
+    const user = await this.userModel
+      .findOne({ email: email.toLowerCase() })
+      .exec();
+    if (!user) throw new UnauthorizedException('Invalid credentials');
+    const match = await bcrypt.compare(password, user.passwordHash);
+    if (!match) throw new UnauthorizedException('Invalid credentials');
+    if (!user.isVerified) throw new UnauthorizedException('Email not verified');
 
-        if (user.verifyTokenExpires && user.verifyTokenExpires < new Date()) {
-            console.log('🔧 Token expired:', user.verifyTokenExpires);
-            throw new BadRequestException('Token expired');
-        }
+    const payload = { sub: user._id.toString(), email: user.email };
+    const token = jwt.sign(payload, this.jwtSecret(), { expiresIn: '7d' });
+    return { token, user: { id: user._id.toString(), email: user.email } };
+  }
 
-        console.log('✅ Verifying user:', user.email);
+  verifyToken(token: string) {
+    try {
+      return jwt.verify(token, this.jwtSecret()) as any;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  async findUserById(id: string) {
+    return this.userModel.findById(id).select('-passwordHash').exec();
+  }
+
+  // Debug method - remove in production
+  async getAllUsersForDebug() {
+    if (process.env.NODE_ENV === 'production') {
+      return { error: 'Debug method disabled in production' };
+    }
+    return this.userModel
+      .find({}, 'email username role isVerified verifyToken verifyTokenExpires')
+      .exec();
+  }
+
+  // Google OAuth Methods
+  async validateGoogleUser(googleProfile: any) {
+    console.log('🎯 Validating Google user:', googleProfile);
+
+    const { googleId, email, fullname, avatar, provider } = googleProfile;
+
+    if (!email) {
+      throw new BadRequestException('Email not provided by Google');
+    }
+
+    // Check if user already exists with this email
+    let user = await this.userModel
+      .findOne({ email: email.toLowerCase() })
+      .exec();
+
+    if (user) {
+      console.log('✅ Existing user found, updating Google info');
+      // Update user with Google info if not already set
+      if (!user.googleId) {
+        user.googleId = googleId;
+      }
+      if (!user.avatar && avatar) {
+        user.avatar = avatar;
+      }
+      if (!user.fullname && fullname) {
+        user.fullname = fullname;
+      }
+      // Auto-verify if coming from Google
+      if (!user.isVerified) {
         user.isVerified = true;
         user.verifyToken = undefined;
         user.verifyTokenExpires = undefined;
-        await user.save();
-        console.log('✅ User verified successfully');
+      }
+      await user.save();
+      console.log('✅ Updated existing user with Google info');
+    } else {
+      console.log('🔧 Creating new user from Google profile');
 
-        return { ok: true };
+      // Generate unique username from email
+      let username = email.split('@')[0];
+      const existingUsername = await this.userModel
+        .findOne({ username })
+        .exec();
+      if (existingUsername) {
+        username = username + '_' + Date.now();
+      }
+
+      // Create new user
+      const userData = {
+        email: email.toLowerCase(),
+        googleId,
+        username,
+        fullname,
+        avatar,
+        role: 'traveler', // Default role for OAuth users
+        isVerified: true, // Auto-verify Google users
+        passwordHash: '', // No password for OAuth users
+      };
+
+      user = await this.userModel.create(userData);
+      console.log('✅ Created new Google user with ID:', user._id);
     }
 
-    async login(email: string, password: string) {
-        const user = await this.userModel.findOne({ email: email.toLowerCase() }).exec();
-        if (!user) throw new UnauthorizedException('Invalid credentials');
-        const match = await bcrypt.compare(password, user.passwordHash);
-        if (!match) throw new UnauthorizedException('Invalid credentials');
-        if (!user.isVerified) throw new UnauthorizedException('Email not verified');
+    return user;
+  }
 
-        const payload = { sub: user._id.toString(), email: user.email };
-        const token = jwt.sign(payload, this.jwtSecret(), { expiresIn: '7d' });
-        return { token, user: { id: user._id.toString(), email: user.email } };
-    }
+  async loginWithGoogle(googleProfile: any) {
+    const user = await this.validateGoogleUser(googleProfile);
 
-    verifyToken(token: string) {
-        try {
-            return jwt.verify(token, this.jwtSecret()) as any;
-        } catch (err) {
-            return null;
-        }
-    }
+    const payload = {
+      sub: user._id.toString(),
+      email: user.email,
+      provider: 'google',
+    };
 
-    async findUserById(id: string) {
-        return this.userModel.findById(id).select('-passwordHash').exec();
-    }
+    const token = jwt.sign(payload, this.jwtSecret(), { expiresIn: '7d' });
 
-    // Debug method - remove in production
-    async getAllUsersForDebug() {
-        if (process.env.NODE_ENV === 'production') {
-            return { error: 'Debug method disabled in production' };
-        }
-        return this.userModel.find({}, 'email username role isVerified verifyToken verifyTokenExpires').exec();
-    }
+    return {
+      token,
+      user: {
+        id: user._id.toString(),
+        email: user.email,
+        fullname: user.fullname,
+        avatar: user.avatar,
+        role: user.role,
+        provider: 'google',
+      },
+    };
+  }
 
-    // Google OAuth Methods
-    async validateGoogleUser(googleProfile: any) {
-        console.log('🎯 Validating Google user:', googleProfile);
+  // CRUD methods for profile management
+  async findUsers(filter: any, skip: number, limit: number) {
+    return this.userModel
+      .find(filter)
+      .select('-passwordHash -verifyToken -resetPasswordToken')
+      .skip(skip)
+      .limit(limit)
+      .sort({ createdAt: -1 })
+      .exec();
+  }
 
-        const { googleId, email, fullname, avatar, provider } = googleProfile;
+  async countUsers(filter: any) {
+    return this.userModel.countDocuments(filter).exec();
+  }
 
-        if (!email) {
-            throw new BadRequestException('Email not provided by Google');
-        }
+  async softDeleteUser(id: string, deletedBy: string) {
+    return this.userModel
+      .findByIdAndUpdate(
+        id,
+        {
+          isDeleted: true,
+          updatedBy: deletedBy,
+          updatedAt: new Date(),
+        },
+        { new: true },
+      )
+      .exec();
+  }
 
-        // Check if user already exists with this email
-        let user = await this.userModel.findOne({ email: email.toLowerCase() }).exec();
-
-        if (user) {
-            console.log('✅ Existing user found, updating Google info');
-            // Update user with Google info if not already set
-            if (!user.googleId) {
-                user.googleId = googleId;
-            }
-            if (!user.avatar && avatar) {
-                user.avatar = avatar;
-            }
-            if (!user.fullname && fullname) {
-                user.fullname = fullname;
-            }
-            // Auto-verify if coming from Google
-            if (!user.isVerified) {
-                user.isVerified = true;
-                user.verifyToken = undefined;
-                user.verifyTokenExpires = undefined;
-            }
-            await user.save();
-            console.log('✅ Updated existing user with Google info');
-        } else {
-            console.log('🔧 Creating new user from Google profile');
-
-            // Generate unique username from email
-            let username = email.split('@')[0];
-            const existingUsername = await this.userModel.findOne({ username }).exec();
-            if (existingUsername) {
-                username = username + '_' + Date.now();
-            }
-
-            // Create new user
-            const userData = {
-                email: email.toLowerCase(),
-                googleId,
-                username,
-                fullname,
-                avatar,
-                role: 'traveler', // Default role for OAuth users
-                isVerified: true, // Auto-verify Google users
-                passwordHash: '', // No password for OAuth users
-            };
-
-            user = await this.userModel.create(userData);
-            console.log('✅ Created new Google user with ID:', user._id);
-        }
-
-        return user;
-    }
-
-    async loginWithGoogle(googleProfile: any) {
-        const user = await this.validateGoogleUser(googleProfile);
-
-        const payload = {
-            sub: user._id.toString(),
-            email: user.email,
-            provider: 'google'
-        };
-
-        const token = jwt.sign(payload, this.jwtSecret(), { expiresIn: '7d' });
-
-        return {
-            token,
-            user: {
-                id: user._id.toString(),
-                email: user.email,
-                fullname: user.fullname,
-                avatar: user.avatar,
-                role: user.role,
-                provider: 'google'
-            }
-        };
-    }
+  async updateUserStatus(id: string, isActive: boolean, updatedBy: string) {
+    return this.userModel
+      .findByIdAndUpdate(
+        id,
+        {
+          isActive,
+          updatedBy,
+          updatedAt: new Date(),
+        },
+        { new: true },
+      )
+      .exec();
+  }
 }

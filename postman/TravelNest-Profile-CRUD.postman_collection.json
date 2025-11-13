@@ -1,0 +1,501 @@
+{
+    "info": {
+        "name": "TravelNest - Profile CRUD",
+        "_postman_id": "travelnest-profile-collection",
+        "description": "Collection to test Profile CRUD operations: get profile, update profiles, manage users (admin only).\nRequires authentication - make sure to login first and get auth token.",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "variable": [
+        {
+            "key": "base_url",
+            "value": "http://localhost:9091"
+        },
+        {
+            "key": "auth_token",
+            "value": "",
+            "description": "JWT token from login - will be set automatically"
+        },
+        {
+            "key": "user_id",
+            "value": "",
+            "description": "User ID for testing - will be set from responses"
+        }
+    ],
+    "auth": {
+        "type": "bearer",
+        "bearer": [
+            {
+                "key": "token",
+                "value": "{{auth_token}}",
+                "type": "string"
+            }
+        ]
+    },
+    "item": [
+        {
+            "name": "Authentication",
+            "item": [
+                {
+                    "name": "Login (Get Token)",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "// Extract token from response and set as collection variable",
+                                    "if (pm.response.code === 200) {",
+                                    "    const responseJson = pm.response.json();",
+                                    "    if (responseJson.data && responseJson.data.token) {",
+                                    "        pm.collectionVariables.set('auth_token', responseJson.data.token);",
+                                    "        console.log('Auth token saved:', responseJson.data.token);",
+                                    "    }",
+                                    "}"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"email\": \"admin@travelnest.com\",\n  \"password\": \"admin123\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/auth/login",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "auth",
+                                "login"
+                            ]
+                        },
+                        "description": "Login to get JWT token for authentication"
+                    }
+                }
+            ]
+        },
+        {
+            "name": "Profile Management",
+            "item": [
+                {
+                    "name": "Get My Profile",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "// Save user ID for other requests",
+                                    "if (pm.response.code === 200) {",
+                                    "    const responseJson = pm.response.json();",
+                                    "    if (responseJson.data && responseJson.data.id) {",
+                                    "        pm.collectionVariables.set('user_id', responseJson.data.id);",
+                                    "        console.log('User ID saved:', responseJson.data.id);",
+                                    "    }",
+                                    "}"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{base_url}}/profile/me",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "profile",
+                                "me"
+                            ]
+                        },
+                        "description": "Get current user's profile information"
+                    }
+                },
+                {
+                    "name": "Update Traveler Profile",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"fullname\": \"John Traveler Updated\",\n  \"phone\": \"+1234567890\",\n  \"avatar\": \"https://example.com/avatar.jpg\",\n  \"budget\": 2000,\n  \"preferredDestinations\": [\"Paris\", \"Tokyo\", \"New York\"],\n  \"travelStyle\": \"Adventure\",\n  \"accommodationType\": \"Hotel\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/profile/traveler",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "profile",
+                                "traveler"
+                            ]
+                        },
+                        "description": "Update traveler profile with preferences"
+                    }
+                },
+                {
+                    "name": "Update Host Profile",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"fullname\": \"Host Company Updated\",\n  \"phone\": \"+1234567890\",\n  \"avatar\": \"https://example.com/host-avatar.jpg\",\n  \"companyName\": \"TravelHost Inc\",\n  \"businessLicense\": \"BL123456789\",\n  \"accountNumber\": \"1234567890\",\n  \"bankName\": \"Bank of Travel\",\n  \"accountHolder\": \"TravelHost Inc\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/profile/host",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "profile",
+                                "host"
+                            ]
+                        },
+                        "description": "Update host profile with company and bank information"
+                    }
+                },
+                {
+                    "name": "Update Admin Profile",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"fullname\": \"Admin Manager Updated\",\n  \"phone\": \"+1234567890\",\n  \"avatar\": \"https://example.com/admin-avatar.jpg\",\n  \"permissions\": [\"user.read\", \"user.write\", \"user.delete\", \"system.admin\"],\n  \"department\": \"IT Administration\",\n  \"level\": \"super-admin\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/profile/admin",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "profile",
+                                "admin"
+                            ]
+                        },
+                        "description": "Update admin profile with permissions and department info"
+                    }
+                }
+            ]
+        },
+        {
+            "name": "User Management (Admin Only)",
+            "item": [
+                {
+                    "name": "Get All Users",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{base_url}}/profile/users?page=1&limit=10",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "profile",
+                                "users"
+                            ],
+                            "query": [
+                                {
+                                    "key": "page",
+                                    "value": "1",
+                                    "description": "Page number (default: 1)"
+                                },
+                                {
+                                    "key": "limit",
+                                    "value": "10",
+                                    "description": "Items per page (default: 10, max: 100)"
+                                },
+                                {
+                                    "key": "role",
+                                    "value": "",
+                                    "description": "Filter by role (traveler, host, admin)",
+                                    "disabled": true
+                                },
+                                {
+                                    "key": "search",
+                                    "value": "",
+                                    "description": "Search in email, username, fullname",
+                                    "disabled": true
+                                }
+                            ]
+                        },
+                        "description": "Get paginated list of all users (Admin only)"
+                    }
+                },
+                {
+                    "name": "Get All Users - Filter by Role",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{base_url}}/profile/users?page=1&limit=10&role=traveler",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "profile",
+                                "users"
+                            ],
+                            "query": [
+                                {
+                                    "key": "page",
+                                    "value": "1"
+                                },
+                                {
+                                    "key": "limit",
+                                    "value": "10"
+                                },
+                                {
+                                    "key": "role",
+                                    "value": "traveler",
+                                    "description": "Filter by role: traveler, host, admin"
+                                }
+                            ]
+                        },
+                        "description": "Get users filtered by role"
+                    }
+                },
+                {
+                    "name": "Get All Users - Search",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{base_url}}/profile/users?page=1&limit=10&search=john",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "profile",
+                                "users"
+                            ],
+                            "query": [
+                                {
+                                    "key": "page",
+                                    "value": "1"
+                                },
+                                {
+                                    "key": "limit",
+                                    "value": "10"
+                                },
+                                {
+                                    "key": "search",
+                                    "value": "john",
+                                    "description": "Search in email, username, fullname"
+                                }
+                            ]
+                        },
+                        "description": "Search users by email, username, or fullname"
+                    }
+                },
+                {
+                    "name": "Get User by ID",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{base_url}}/profile/users/{{user_id}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "profile",
+                                "users",
+                                "{{user_id}}"
+                            ]
+                        },
+                        "description": "Get specific user by ID (Admin only)"
+                    }
+                },
+                {
+                    "name": "Toggle User Status",
+                    "request": {
+                        "method": "PUT",
+                        "header": [],
+                        "url": {
+                            "raw": "{{base_url}}/profile/users/{{user_id}}/toggle-status",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "profile",
+                                "users",
+                                "{{user_id}}",
+                                "toggle-status"
+                            ]
+                        },
+                        "description": "Activate/Deactivate user account (Admin only)"
+                    }
+                },
+                {
+                    "name": "Delete User",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [],
+                        "url": {
+                            "raw": "{{base_url}}/profile/users/{{user_id}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "profile",
+                                "users",
+                                "{{user_id}}"
+                            ]
+                        },
+                        "description": "Soft delete user account (Admin only)"
+                    }
+                }
+            ]
+        },
+        {
+            "name": "Test Data Creation",
+            "item": [
+                {
+                    "name": "Register Test Traveler",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"email\": \"traveler@test.com\",\n  \"password\": \"password123\",\n  \"username\": \"testtraveler\",\n  \"fullname\": \"Test Traveler\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/auth/register",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "auth",
+                                "register"
+                            ]
+                        },
+                        "description": "Create test traveler account"
+                    }
+                },
+                {
+                    "name": "Register Test Host",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"email\": \"host@test.com\",\n  \"password\": \"password123\",\n  \"username\": \"testhost\",\n  \"fullname\": \"Test Host\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/auth/register",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "auth",
+                                "register"
+                            ]
+                        },
+                        "description": "Create test host account"
+                    }
+                },
+                {
+                    "name": "Register Test Admin",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"email\": \"admin@test.com\",\n  \"password\": \"password123\",\n  \"username\": \"testadmin\",\n  \"fullname\": \"Test Admin\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/auth/register",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "auth",
+                                "register"
+                            ]
+                        },
+                        "description": "Create test admin account"
+                    }
+                }
+            ]
+        }
+    ],
+    "event": [
+        {
+            "listen": "prerequest",
+            "script": {
+                "type": "text/javascript",
+                "exec": [
+                    "// Auto-set auth header if token exists",
+                    "const token = pm.collectionVariables.get('auth_token');",
+                    "if (token && !pm.request.headers.has('Authorization')) {",
+                    "    pm.request.headers.add({",
+                    "        key: 'Authorization',",
+                    "        value: 'Bearer ' + token",
+                    "    });",
+                    "}"
+                ]
+            }
+        },
+        {
+            "listen": "test",
+            "script": {
+                "type": "text/javascript",
+                "exec": [
+                    "// Global test to check response format",
+                    "pm.test('Status code is success', function () {",
+                    "    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+                    "});",
+                    "",
+                    "pm.test('Response has correct format', function () {",
+                    "    const responseJson = pm.response.json();",
+                    "    pm.expect(responseJson).to.have.property('success');",
+                    "    if (responseJson.success) {",
+                    "        pm.expect(responseJson).to.have.property('data');",
+                    "    }",
+                    "});"
+                ]
+            }
+        }
+    ]
+}
